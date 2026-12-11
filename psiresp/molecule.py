@@ -3,7 +3,7 @@ import functools
 import logging
 
 import numpy as np
-from pydantic import Field, validator
+from pydantic import Field
 
 from . import base, orutils
 from .conformer import Conformer, ConformerGenerationOptions
@@ -39,25 +39,25 @@ class Molecule(BaseMolecule):
         description="Conformer generation options",
     )
 
-    stage_1_unrestrained_charges: Optional[np.ndarray] = Field(
+    stage_1_unrestrained_charges: Optional[base.Array] = Field(
         default=None,
         description=("Stage 1 unrestrained charges. "
                      "These are typically assigned from a "
                      ":class:`psiresp.job.Job`.")
     )
-    stage_1_restrained_charges: Optional[np.ndarray] = Field(
+    stage_1_restrained_charges: Optional[base.Array] = Field(
         default=None,
         description=("Stage 1 restrained charges. "
                      "These are typically assigned from a "
                      ":class:`psiresp.job.Job`.")
     )
-    stage_2_unrestrained_charges: Optional[np.ndarray] = Field(
+    stage_2_unrestrained_charges: Optional[base.Array] = Field(
         default=None,
         description=("Stage 2 unrestrained charges. "
                      "These are typically assigned from a "
                      ":class:`psiresp.job.Job`.")
     )
-    stage_2_restrained_charges: Optional[np.ndarray] = Field(
+    stage_2_restrained_charges: Optional[base.Array] = Field(
         default=None,
         description=("Stage 2 restrained charges. "
                      "These are typically assigned from a "
@@ -95,18 +95,6 @@ class Molecule(BaseMolecule):
                                                   )
     # _atoms: Tuple["Atom"]
 
-    @validator(
-        "stage_1_unrestrained_charges",
-        "stage_1_restrained_charges",
-        "stage_2_unrestrained_charges",
-        "stage_2_restrained_charges",
-        pre=True
-    )
-    def validate_charges(v):
-        if v is not None:
-            v = np.asarray(v)
-        return v
-
     @classmethod
     def from_smiles(cls, smiles, order_by_map_number: bool = False, **kwargs):
         from . import rdutils
@@ -139,8 +127,8 @@ class Molecule(BaseMolecule):
             if charge_prop is not None:
                 return charge_prop
 
-    def __post_init__(self, **kwargs):
-        super().__post_init__(**kwargs)
+    def model_post_init(self, context):
+        super().model_post_init(context)
         if self.charge is None:
             self.charge = self.qcmol.molecular_charge
         else:
@@ -368,7 +356,3 @@ class Atom(base.Model):
 
     def __lt__(self, other):
         return self.index < other.index
-
-
-Molecule.update_forward_refs()
-Atom.update_forward_refs()

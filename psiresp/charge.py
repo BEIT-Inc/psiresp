@@ -4,7 +4,7 @@ from collections import defaultdict
 import warnings
 
 import numpy as np
-from pydantic import Field
+from pydantic import Field, field_serializer
 
 from . import base
 from .molecule import Atom, Molecule
@@ -18,6 +18,10 @@ class BaseChargeConstraint(base.Model):
         default_factory=set,
         description="Atoms involved in the constraint"
     )
+
+    @field_serializer("atoms")
+    def serialize_atoms(self, atoms):
+        return sorted(atoms, key=lambda a: (a.molecule.qcmol.get_hash(), a.index))
 
     @classmethod
     def from_molecule(cls, molecule, indices=[], **kwargs):
@@ -278,7 +282,7 @@ class ChargeConstraintOptions(BaseChargeConstraintOptions):
                      "3D coordinates are *not* taken into account.")
     )
 
-    def __post_init__(self, **kwargs):
+    def model_post_init(self, context):
         warnings.warn(
             (
                 "`symmetric_atoms_are_equivalent` will be set to False "
@@ -286,7 +290,7 @@ class ChargeConstraintOptions(BaseChargeConstraintOptions):
                 "It will be set to True by default in the future"
             ),
             FutureWarning)
-        return super().__post_init__(**kwargs)
+        return super().model_post_init(context)
 
 
 class MoleculeChargeConstraints(BaseChargeConstraintOptions):
@@ -300,8 +304,8 @@ class MoleculeChargeConstraints(BaseChargeConstraintOptions):
     _molecule_increments: Dict[int, List[int]]
     _edges: List[Tuple[int, int]]
 
-    def __post_init__(self, **kwargs):
-        super().__post_init__(**kwargs)
+    def model_post_init(self, context):
+        super().model_post_init(context)
         self._n_atoms = sum([mol.n_atoms for mol in self.molecules])
         self.clean_charge_sum_constraints()
         self.clean_charge_equivalence_constraints()
@@ -345,10 +349,10 @@ class MoleculeChargeConstraints(BaseChargeConstraintOptions):
     @classmethod
     def from_charge_constraints(cls, charge_constraints, molecules=[]):
         molecule_set = set(molecules)
-        sums = [constr.copy(deep=True)
+        sums = [constr.model_copy(deep=True)
                 for constr in charge_constraints.charge_sum_constraints
                 if constr.molecule_set & molecule_set]
-        eqvs = [constr.copy(deep=True)
+        eqvs = [constr.model_copy(deep=True)
                 for constr in charge_constraints.charge_equivalence_constraints
                 if constr.molecule_set & molecule_set]
 
@@ -477,14 +481,13 @@ class MoleculeChargeConstraints(BaseChargeConstraintOptions):
         unconstrained_indices = [a.index + self._molecule_increments[hash(a.molecule)][0]
                                  for a in unconstrained_atoms]
 
-        indices = np.arange(self.n_atoms)
-        to_constrain = np.where(~np.in1d(indices, unconstrained_indices))[0]
-
-        charges = np.asarray(charges)[to_constrain]
-        indices = indices[to_constrain]
-
-        for i, q in zip(indices, charges):
-            self.add_charge_sum_constraint_from_indices(charge=q, indices=[i])
+        # A user-supplied single-atom constraint already fixes that charge.
+        # Adding its fitted value again makes the Stage 2 system singular.
+        fixed_indices = [atom.index + self._molecule_increments[hash(atom.molecule)][0]
+                         for atom in self._get_single_atom_charge_constraints()]
+        indices = np.concatenate([np.arange(start, end) for start, end in self._edges])
+        for index in indices[~np.isin(indices, unconstrained_indices + fixed_indices)]:
+            self.add_charge_sum_constraint_from_indices(charge=charges[index], indices=[index])
 
         self.clean_charge_sum_constraints()
         self.clean_charge_equivalence_constraints()
@@ -496,7 +499,7 @@ class MoleculeChargeConstraints(BaseChargeConstraintOptions):
         self.charge_sum_constraints.append(constraint)
 
     def _atom_from_index(self, index):
-        i = np.searchsorted(self._n_molecule_atoms[1:], index, side="left")
+        i = np.searchsorted(self._n_molecule_atoms[1:], index, side="right")
         return Atom(molecule=self.molecules[i],
                     index=index - self._n_molecule_atoms[i])
 

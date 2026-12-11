@@ -1,8 +1,8 @@
-from pkg_resources import resource_filename
+from pathlib import Path
 
 
 def datapath(path):
-    return resource_filename(__name__, f"data/{path}")
+    return str(Path(__file__).parent / "data" / path)
 
 
 POSTGRES_SERVER_BACKUP = datapath("database.psql")

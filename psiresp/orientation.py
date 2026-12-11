@@ -1,9 +1,10 @@
 from typing import Optional
 
 import numpy as np
-from pydantic import Field, validator
+from pydantic import Field
 import qcelemental as qcel
 
+from . import base
 from .constraint import ESPSurfaceConstraintMatrix
 from .moleculebase import BaseMolecule
 from .grid import GridOptions
@@ -24,17 +25,11 @@ class Orientation(BaseMolecule):
         description="How much to weight this orientation in the ESP surface constraints"
     )
     qc_wavefunction: Optional[QCWaveFunction] = None
-    grid: Optional[np.ndarray] = None
-    esp: Optional[np.ndarray] = None
+    grid: Optional[base.Array] = None
+    esp: Optional[base.Array] = None
 
     _constraint_matrix: Optional[ESPSurfaceConstraintMatrix] = None
     _qc_id: Optional[int] = None
-
-    @validator("grid", "esp", pre=True)
-    def _convert_array(cls, v):
-        if v is not None:
-            v = np.asarray(v)
-        return v
 
     @property
     def energy(self):

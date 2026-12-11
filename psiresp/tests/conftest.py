@@ -7,12 +7,12 @@ import numpy as np
 from psiresp.tests.datafiles import POSTGRES_SERVER_BACKUP, ESP_PATH, GRID_PATH
 from .utils import requires_qcfractal
 
-pytest_plugins = [
-    "psiresp.tests.fixtures.qcmols",
-    "psiresp.tests.fixtures.qcrecords",
-    "psiresp.tests.fixtures.molecules",
-    "psiresp.tests.fixtures.options",
-]
+
+@pytest.fixture(autouse=True)
+def reference_geometry_precision(monkeypatch):
+    # Psi4 changes QCElemental's global precision on import. The reference
+    # files are keyed by hashes calculated at eight decimal places in bohr.
+    monkeypatch.setattr("qcelemental.models.v1.molecule.GEOMETRY_NOISE", 8)
 
 
 @pytest.fixture(scope="session")
@@ -40,7 +40,6 @@ def fractal_client(postgres_server):
         yield ptl.FractalClient(server)
 
 
-@pytest.mark.skip("hangs in CI")
 @pytest.fixture(scope="function")
 def empty_client():
     pytest.importorskip("qcfractal.interface")

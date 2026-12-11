@@ -1,11 +1,17 @@
+from typing import Annotated
+
 import numpy as np
 import qcelemental as qcel
 
+from .base import qcschema_field
 from .moleculebase import BaseMolecule
 
 
 class QCWaveFunction(BaseMolecule):
-    qc_wavefunction: qcel.models.results.WavefunctionProperties
+    qc_wavefunction: Annotated[
+        qcel.models.results.WavefunctionProperties,
+        qcschema_field(qcel.models.results.WavefunctionProperties),
+    ]
     n_alpha: int
     energy: float
     basis: str

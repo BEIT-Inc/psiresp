@@ -1,4 +1,4 @@
-from typing import Optional, TYPE_CHECKING
+from typing import Annotated, Optional, TYPE_CHECKING
 
 import qcelemental as qcel
 
@@ -10,11 +10,11 @@ if TYPE_CHECKING:
 
 
 class BaseMolecule(base.Model):
-    qcmol: qcel.models.Molecule
+    qcmol: Annotated[qcel.models.Molecule, base.qcschema_field(qcel.models.Molecule)]
     _rdmol: Optional["rdkit.Chem.Mol"] = None
 
-    def __post_init__(self, **kwargs):
-        super().__post_init__(**kwargs)
+    def model_post_init(self, context):
+        super().model_post_init(context)
         try:
             from . import rdutils
         except ImportError:

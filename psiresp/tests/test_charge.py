@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 from numpy.testing import assert_allclose, assert_equal
 import numpy as np
@@ -84,10 +86,23 @@ def test_options_setup():
 
 class TestMoleculeChargeConstraints:
 
+    def test_stage_two_preserves_explicit_atom_charges(self, methylammonium, nme2ala2):
+        job = Job(molecules=[methylammonium, nme2ala2])
+        job.charge_constraints.add_charge_sum_constraint_for_molecule(nme2ala2, 0.1, [0])
+        constraints = job.generate_molecule_charge_constraints()
+        index = methylammonium.n_atoms
+        atom = constraints._atom_from_index(index)
+        assert atom.molecule == nme2ala2 and atom.index == 0
+        charges = np.zeros(constraints.n_atoms)
+        charges[index] = np.nextafter(0.1, 1.0)
+        constraints.add_constraints_from_charges(charges)
+        pins = [c.charge for c in constraints.charge_sum_constraints if c.atoms == {atom}]
+        assert pins == [0.1]
+
     def test_add_constraints_from_charges(self):
         pytest.importorskip("psi4")
 
-        job = Job.parse_file(DMSO_JOB_WITH_ORIENTATION_ENERGIES)
+        job = Job.model_validate_json(Path(DMSO_JOB_WITH_ORIENTATION_ENERGIES).read_bytes())
         charge_options = job.charge_constraints
 
         assert len(charge_options.charge_sum_constraints) == 0
@@ -123,7 +138,7 @@ class TestSurfaceConstraintMatrix:
         (AMM_NME_RESP_JOB, 2, [1, 2], (36, 35), (62, 61)),
     ])
     def test_conformer_splitting_one_conf(self, jobfile, n_mol, n_confs, nosplit, split):
-        job = Job.parse_file(jobfile)
+        job = Job.model_validate_json(Path(jobfile).read_bytes())
         charge_options = job.charge_constraints
         assert len(job.molecules) == n_mol
         assert [mol.n_conformers for mol in job.molecules] == n_confs

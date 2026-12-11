@@ -32,9 +32,10 @@ setup(
     include_package_data=True,
     setup_requires=[] + pytest_runner,
     install_requires=[
-        'msgpack-python',
+        'msgpack',
         'numpy',
-        'qcelemental',
+        'qcelemental>=0.50,<0.52',
+        'pydantic>=2.11,<3',
         'requests',
         'scipy>=1.4',
         'tqdm',
@@ -42,5 +43,5 @@ setup(
 
     ],
     platforms=['Linux', 'Mac OS-X', 'Unix'],
-    python_requires=">=3.7",
+    python_requires=">=3.11",
 )

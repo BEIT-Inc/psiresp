@@ -77,7 +77,7 @@ class ConformerGenerationOptions(base.Model):
             require_package("rdkit")
             from .rdutils import generate_diverse_conformer_coordinates
 
-            rdkwargs = self.dict()
+            rdkwargs = self.model_dump()
             keep = rdkwargs.pop("keep_original_conformer")
             coords = generate_diverse_conformer_coordinates(qcmol, **rdkwargs)
             if keep:

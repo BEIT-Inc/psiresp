@@ -7,7 +7,8 @@ from typing import List, Optional, Dict, Any, Union
 import numpy as np
 from typing_extensions import Literal
 import qcelemental as qcel
-from pydantic import Field, ValidationError
+from pydantic import Field
+from pydantic.v1 import ValidationError as QCSchemaValidationError
 import tqdm
 
 from .base import Model
@@ -287,7 +288,7 @@ class BaseQMOptions(Model):
                 result, path = self.read_output(qcmol,
                                                 working_directory=working_directory,
                                                 return_path=True)
-            except (FileNotFoundError, ValidationError):
+            except (FileNotFoundError, QCSchemaValidationError):
                 path = self.write_input(qcmol, working_directory, **kwargs)
                 to_execute.append(path)
             else:
@@ -377,8 +378,6 @@ class BaseQMOptions(Model):
 
 class QMGeometryOptimizationOptions(BaseQMOptions):
 
-    jobname = "optimization"
-
     g_convergence: QMGConvergence = Field(
         default="gau_tight",
         description="Criteria for concluding geometry optimization",
@@ -400,6 +399,8 @@ class QMGeometryOptimizationOptions(BaseQMOptions):
                      "-1 means to never compute the full Hessian. "
                      "N means to compute every N steps."),
     )
+
+    jobname: str = "optimization"
 
     def add_compute(self,
                     client: "qcfractal.interface.FractalClient",
@@ -440,7 +441,7 @@ class QMGeometryOptimizationOptions(BaseQMOptions):
 
 
 class QMEnergyOptions(BaseQMOptions):
-    jobname = "single_point"
+    jobname: str = "single_point"
 
     def wait_for_results(self, client, response_ids=[]):
         results = wait(client, response_ids=response_ids,

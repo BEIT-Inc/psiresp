@@ -2,7 +2,6 @@ from typing import Optional, Tuple
 import copy
 
 import numpy as np
-from pydantic import validator
 import scipy.sparse
 import scipy.sparse.linalg
 
@@ -34,7 +33,7 @@ class ESPSurfaceConstraintMatrix(base.Model):
     Users should not need to use this class directly.
     """
 
-    matrix: np.ndarray
+    matrix: base.Array
 
     __add__ = array_ops(np.ndarray.__add__)
     __sub__ = array_ops(np.ndarray.__sub__)
@@ -47,12 +46,6 @@ class ESPSurfaceConstraintMatrix(base.Model):
     __ipow__ = array_ops(np.ndarray.__ipow__)
     __imul__ = array_ops(np.ndarray.__imul__)
     __itruediv__ = array_ops(np.ndarray.__itruediv__)
-
-    @validator("matrix", pre=True)
-    def _validate_matrix(v):
-        if v is not None:
-            v = np.asarray(v)
-        return v
 
     @classmethod
     def with_n_dim(cls, n_dim: int):
@@ -118,9 +111,9 @@ class ESPSurfaceConstraintMatrix(base.Model):
 class SparseGlobalConstraintMatrix(base.Model):
 
     coefficient_matrix: scipy.sparse.csr_matrix
-    constant_vector: np.ndarray
-    n_structure_array: Optional[np.ndarray] = None
-    mask: Optional[np.ndarray] = None
+    constant_vector: base.Array
+    n_structure_array: Optional[base.Array] = None
+    mask: Optional[base.Array] = None
 
     _original_coefficient_matrix: Optional[scipy.sparse.csr_matrix] = None
     _charges: Optional[np.ndarray] = None
@@ -173,12 +166,13 @@ class SparseGlobalConstraintMatrix(base.Model):
             mask=mask,
         )
 
-    def __post_init__(self, **kwargs):
-        super().__post_init__(**kwargs)
+    def model_post_init(self, context):
+        super().model_post_init(context)
 
-        self._n_atoms = len(self.constant_vector)
         if self.n_structure_array is None:
-            self.n_structure_array = np.ones(self._n_atoms)
+            self.n_structure_array = np.ones(len(self.constant_vector))
+        # Multipliers of redundant constraints can vary even at fixed charges.
+        self._n_atoms = len(self.n_structure_array)
         if self.mask is None:
             self.mask = np.ones(self._n_atoms, dtype=bool)
         self._array_indices = np.where(self.mask)[0]
@@ -223,10 +217,19 @@ class SparseGlobalConstraintMatrix(base.Model):
             0,  # csr matrix
             options=dict(ColPerm=None),
         )
-        if info != 0 or np.isnan(charges).any():
+        # Split conformers can have dependent equality constraints. SuperLU
+        # can report success even when its solution violates those constraints.
+        def satisfies_system(solution):
+            return np.allclose(self.coefficient_matrix @ solution, self.constant_vector,
+                               rtol=1e-10, atol=1e-9)
+
+        if info != 0 or not satisfies_system(charges):
             charges = scipy.sparse.linalg.lsmr(
-                self.coefficient_matrix, self.constant_vector
+                self.coefficient_matrix, self.constant_vector,
+                atol=1e-15, btol=1e-15, maxiter=30 * len(self.constant_vector),
             )[0]
+            if not satisfies_system(charges):
+                raise ValueError("Unable to satisfy the RESP charge constraints")
         self._charges = charges
 
     def _iter_solve(self, restraint_height, restraint_slope, b2):

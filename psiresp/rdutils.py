@@ -152,7 +152,7 @@ def rdmol_from_qcelemental(qcmol: "qcelemental.models.Molecule",
     else:
         rdmol = Chem.RWMol(_rdmol_from_qcelemental(qcmol))
     if guess_connectivity:
-        if not qcmol.connectivity:
+        if not smiles and not qcmol.connectivity:
             assign_connectivity_from_proximity(rdmol)
         rdmol.UpdatePropertyCache(strict=False)
         assign_bond_order_and_charges_from_electrons(rdmol)

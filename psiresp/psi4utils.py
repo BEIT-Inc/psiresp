@@ -31,6 +31,9 @@ def construct_psi4_wavefunction(qc_wavefunction):
 
 
 def compute_esp(qc_wavefunction, grid):
+    # ESPPropCalc allocates one buffer per Psi4 thread. Synchronize OpenMP
+    # in this process before its grid loop uses those buffers.
+    psi4.set_num_threads(psi4.get_num_threads(), quiet=True)
     psi4wfn = construct_psi4_wavefunction(qc_wavefunction)
     esp_calc = psi4.core.ESPPropCalc(psi4wfn)
     psi4grid = psi4.core.Matrix.from_array(grid)

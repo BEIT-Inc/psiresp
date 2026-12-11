@@ -6,7 +6,8 @@ import pytest
 from numpy.testing import assert_allclose, assert_equal
 
 
-psi4utils = pytest.importorskip("psiresp.psi4utils")
+pytest.importorskip("psi4")
+from psiresp import psi4utils
 
 
 def test_psi4mol_from_qcmol(dmso_qcmol):

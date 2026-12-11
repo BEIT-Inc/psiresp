@@ -45,7 +45,7 @@ class RespOptions(BaseRespOptions):
 
     @property
     def _base_kwargs(self):
-        return {k: getattr(self, k) for k in BaseRespOptions.__fields__}
+        return {k: getattr(self, k) for k in BaseRespOptions.model_fields}
 
 
 class RespCharges(BaseRespOptions):
@@ -73,8 +73,8 @@ class RespCharges(BaseRespOptions):
                           f"restrained_charges={self.restrained_charges}")
         return f"<{self._clsname}({respstr}) with {constr}; {chgstr}>"
 
-    def __post_init__(self, **kwargs):
-        super().__post_init__(**kwargs)
+    def model_post_init(self, context):
+        super().model_post_init(context)
         self._matrix = SparseGlobalConstraintMatrix.from_constraints(
             surface_constraints=self.surface_constraints,
             charge_constraints=self.charge_constraints,
